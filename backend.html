@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>CRM with Python Backend</title>
+    <style>
+        * { font-family: Arial; margin: 0; padding: 0; box-sizing: border-box; }
+        body { background: #f0f2f5; padding: 20px; }
+        .container { max-width: 1000px; margin: auto; background: white; padding: 25px; border-radius: 10px; box-shadow: 0 0 20px rgba(0,0,0,0.1); }
+        header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 25px; border-radius: 8px; margin-bottom: 25px; }
+        h1 { font-size: 28px; margin-bottom: 10px; }
+        .customer-selector { background: #f8f9fa; padding: 15px; border-radius: 6px; margin-bottom: 20px; }
+        select, textarea { width: 100%; padding: 10px; margin: 10px 0; border: 1px solid #ddd; border-radius: 4px; }
+        button { background: #4CAF50; color: white; border: none; padding: 12px 20px; margin: 5px; border-radius: 4px; cursor: pointer; font-size: 16px; }
+        button:hover { background: #45a049; }
+        .interaction-card { background: #f9f9f9; padding: 15px; margin: 10px 0; border-left: 5px solid #2196F3; border-radius: 5px; }
+        .badge { background: #2196F3; color: white; padding: 3px 8px; border-radius: 3px; font-size: 12px; margin-right: 10px; }
+        .delete-btn { background: #f44336; }
+        .edit-btn { background: #ff9800; }
+        .status { padding: 10px; margin: 10px 0; border-radius: 4px; }
+        .connected { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .disconnected { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🐍 CRM with Python Backend</h1>
+            <p>Data saved permanently with Python server</p>
+        </header>
+        
+        <div id="status" class="status disconnected">
+            🔴 Backend Disconnected - Start Python server first!
+        </div>
+        
+        <div class="customer-selector">
+            <h3>👤 Select Customer:</h3>
+            <select id="customerSelect">
+                <option value="1">Rajesh Kumar - Infosys Ltd</option>
+                <option value="2">Priya Sharma - Tata Consultancy Services</option>
+                <option value="3">Amit Patel - Reliance Industries</option>
+                <option value="4">Ananya Singh - Wipro Technologies</option>
+                <option value="5">Vikram Mehta - HDFC Bank</option>
+            </select>
+        </div>
+        
+        <div style="display: flex; gap: 20px;">
+            <div style="flex: 2;">
+                <h2>📋 Past Interactions</h2>
+                <div id="interactionsList">
+                    <!-- Data will load here -->
+                    <p style="color: #666; padding: 20px; text-align: center;">Loading interactions...</p>
+                </div>
+            </div>
+            
+            <div style="flex: 1;">
+                <h2>📝 Add Interaction</h2>
+                <div style="background: #f8f9fa; padding: 20px; border-radius: 8px;">
+                    <select id="typeSelect">
+                        <option value="Call">📞 Phone Call</option>
+                        <option value="Email">📧 Email</option>
+                        <option value="Meeting">🤝 Meeting</option>
+                        <option value="Support">🛠️ Support Ticket</option>
+                    </select>
+                    
+                    <textarea id="notesInput" rows="6" placeholder="Enter interaction notes here..."></textarea>
+                    
+                    <button onclick="addNewInteraction()">💾 Save Interaction</button>
+                    <button onclick="clearForm()" style="background: #6c757d;">Clear Form</button>
+                </div>
+                
+                <div style="margin-top: 20px; background: #e7f3ff; padding: 15px; border-radius: 6px;">
+                    <h3>🎯 How to Use:</h3>
+                    <ol style="margin: 10px 0; padding-left: 20px;">
+                        <li>Start Python backend (run backend.py)</li>
+                        <li>Select a customer</li>
+                        <li>Add new interactions</li>
+                        <li>Data saves to Python backend</li>
+                        <li>Check crm_data.json file</li>
+                    </ol>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Configuration
+        const API_URL = "http://localhost:5000/api";
+        let currentCustomerId = 1;
+        
+        // Check backend connection
+        async function checkBackend() {
+            try {
+                const response = await fetch(API_URL + "/interactions/1", { method: 'GET' });
+                if (response.ok) {
+                    document.getElementById("status").className = "status connected";
+                    document.getElementById("status").innerHTML = "✅ Backend Connected! Python server is running.";
+                    return true;
+                }
+            } catch (error) {
+                document.getElementById("status").className = "status disconnected";
+                document.getElementById("status").innerHTML = "🔴 Backend Disconnected - Start Python server (run backend.py)";
+                return false;
+            }
+        }
+        
+        // Load interactions from backend
+        async function loadInteractions() {
+            const container = document.getElementById("interactionsList");
+            
+            if (!await checkBackend()) {
+                container.innerHTML = `
+                    <div style="text-align: center; padding: 40px; color: #666;">
+                        <h3>Backend Not Connected</h3>
+                        <p>Start the Python server first:</p>
+                        <p>1. Open Command Prompt</p>
+                        <p>2. Navigate to file location</p>
+                        <p>3. Type: <code>python backend.py</code></p>
+                    </div>
+                `;
+                return;
+            }
+            
+            try {
+                const response = await fetch(API_URL + "/interactions/" + currentCustomerId);
+                const interactions = await response.json();
+                
+                if (interactions.length === 0) {
+                    container.innerHTML = '<p style="color: #666; padding: 20px;">No interactions yet for this customer.</p>';
+                    return;
+                }
+                
+                container.innerHTML = interactions.map(item => `
+                    <div class="interaction-card">
+                        <div style="display: flex; justify-content: space-between; margin-bottom: 10px;">
+                            <div>
+                                <strong>${item.date}</strong>
+                                <span class="badge">${item.type}</span>
+                            </div>
+                            <div>
+                                <button class="delete-btn" onclick="deleteInteraction(${item.id})">Delete</button>
+                            </div>
+                        </div>
+                        <p>${item.notes}</p>
+                    </div>
+                `).join('');
+            } catch (error) {
+                container.innerHTML = <p style="color: red;">Error loading data: ${error.message}</p>;
+            }
+        }
+        
+        // Add new interaction
+        async function addNewInteraction() {
+            const type = document.getElementById("typeSelect").value;
+            const notes = document.getElementById("notesInput").value;
+            
+            if (!notes.trim()) {
+                alert("Please enter notes!");
+                return;
+            }
+            
+            const newInteraction = {
+                customer_id: parseInt(currentCustomerId),
+                date: new Date().toLocaleString(),
+                type: type,
+                notes: notes
+            };
+            
+            try {
+                const response = await fetch(API_URL + "/interactions", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(newInteraction)
+                });
+                
+                if (response.ok) {
+                    alert("✅ Interaction saved successfully!");
+                    document.getElementById("notesInput").value = "";
+                    loadInteractions();
+                } else {
+                    alert("Error saving interaction");
+                }
+            } catch (error) {
+                alert("Cannot connect to backend. Start Python server first!");
+            }
+        }
+        
+        // Delete interaction
+        async function deleteInteraction(interactionId) {
+            if (!confirm("Delete this interaction?")) return;
+            
+            try {
+                const response = await fetch(API_URL + "/interactions/" + interactionId, {
+                    method: "DELETE"
+                });
+                
+                if (response.ok) {
+                    alert("Interaction deleted!");
+                    loadInteractions();
+                }
+            } catch (error) {
+                alert("Error deleting interaction");
+            }
+        }
+        
+        // Clear form
+        function clearForm() {
+            document.getElementById("notesInput").value = "";
+        }
+        
+        // When page loads
+        document.addEventListener("DOMContentLoaded", function() {
+            // Check backend
+            checkBackend();
+            
+            // Load initial data
+            loadInteractions();
+            
+            // When customer changes
+            document.getElementById("customerSelect").addEventListener("change", function() {
+                currentCustomerId = this.value;
+                loadInteractions();
+            });
+        });
+    </script>
+</body>
+</html>
